@@ -1,0 +1,6 @@
+streamlit>=1.40,<2
+transformers>=4.48,<5
+accelerate>=1.2,<2
+torch>=2.4
+dateparser>=1.2,<2
+pytest>=8,<10

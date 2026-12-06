@@ -1,0 +1,86 @@
+from datetime import date, timedelta
+import sqlite3
+from database import DOCTORS
+
+class DialogueManager:
+    def __init__(self, db):
+        self.db = db
+
+    def respond(self, state, data, message):
+        # Only the dialogue manager can authorize a write.
+        intent = data.get('intent')
+        fields = {k:v.strip() for k,v in data.items() if k in ('specialty','doctor','date','time') and isinstance(v,str) and v.strip()}
+        if intent == 'decline':
+            state.pop('offer',None)
+            return 'No appointment was created. You can change your preferences.'
+        if intent == 'list' and not fields:
+            return 'Available specialties: '+', '.join(sorted(set(DOCTORS.values())))+'. Doctors: '+', '.join(DOCTORS)
+        if intent == 'confirm' and not fields:
+            offer = state.get('offer')
+            if not offer or message.strip().lower().rstrip('.!') not in ('yes','confirm','yes please','yes, please','book it','confirm booking','yes confirm','yes, confirm'):
+                return 'Please review an offered slot and type confirm to book it.'
+            try:
+                ident = self.db.book(**offer)
+            except (ValueError,sqlite3.Error):
+                state.pop('offer',None)
+                return 'Booking failed. No confirmation was issued. Please request another slot.'
+            state.clear()
+            state['appointment_id'] = ident
+            return 'Appointment confirmed (mock): {} | {} | {} | {}.'.format(ident,offer['doctor'],offer['day'],offer['time'])
+        if intent != 'book' and not fields:
+            return 'I can help with clinic appointments and doctor availability, not medical advice.'
+        state.pop('appointment_id',None)
+        state.pop('offer',None)
+        if 'specialty' in fields:
+            matches = [s for s in set(DOCTORS.values()) if s.lower()==fields['specialty'].lower()]
+            if not matches:
+                state.pop('specialty',None); state.pop('doctor',None)
+                return 'Unknown specialty. Choose '+', '.join(sorted(set(DOCTORS.values())))+'.'
+            if state.get('specialty') != matches[0]:
+                state.pop('doctor',None)
+            state['specialty'] = matches[0]
+        if 'doctor' in fields:
+            name = fields['doctor'].lower().replace('dr.','').replace('dr ','').strip()
+            matches = [d for d in DOCTORS if name and name in d.lower()]
+            if len(matches)!=1:
+                state.pop('doctor',None)
+                return 'Doctor not uniquely identified. Please choose: '+', '.join(matches or DOCTORS)+'.'
+            doctor = matches[0]
+            if state.get('specialty') and DOCTORS[doctor]!=state['specialty']:
+                state.pop('doctor',None)
+                return 'That doctor belongs to '+DOCTORS[doctor]+'. Please specify the correct specialty and doctor.'
+            state['doctor']=doctor; state['specialty']=DOCTORS[doctor]
+        if 'date' in fields:
+            state.pop('date',None)
+            try:
+                day = date.fromisoformat(fields['date'])
+                if not date.today()<=day<=date.today()+timedelta(days=30):
+                    raise ValueError()
+                state['date']=day.isoformat()
+            except ValueError:
+                return 'Please choose a valid date within the next 30 days.'
+        if 'time' in fields:
+            state.pop('time',None)
+            t=fields['time'].lower()
+            import re
+            if t not in ('morning','afternoon','evening') and not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',t):
+                return 'Please specify a valid time, such as 10:30 or morning.'
+            state['time']=t
+        if not state.get('specialty'):
+            return 'Which specialty do you need? '+', '.join(sorted(set(DOCTORS.values())))+'.'
+        if not state.get('doctor'):
+            return 'Which doctor do you prefer? '+', '.join(d for d,s in DOCTORS.items() if s==state['specialty'])+'.'
+        if not state.get('date'):
+            return 'Which date would you prefer?'
+        if not state.get('time'):
+            return 'What time would you prefer?'
+        try:
+            slots=self.db.slots(state['doctor'],state['date'])
+        except sqlite3.Error:
+            return 'Schedule service unavailable. Please try again.'
+        t=state['time']
+        matches=[s for s in slots if s==t or (t=='morning' and s<'12:00') or (t=='afternoon' and '12:00'<=s<'17:00') or (t=='evening' and s>='17:00')]
+        if not matches:
+            return 'Requested slot unavailable. '+('Available times: '+', '.join(slots)+'. Choose a time.' if slots else 'Please choose another date.')
+        state['offer']={'doctor':state['doctor'],'day':state['date'],'time':matches[0]}
+        return 'Available: {} ({}) on {} at {}. Type confirm to book, or change your preferences.'.format(state['doctor'],state['specialty'],state['date'],matches[0])
