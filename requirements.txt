@@ -1,6 +1,5 @@
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
 streamlit>=1.40,<2
-transformers>=4.48,<5
-accelerate>=1.2,<2
-torch>=2.4
-dateparser>=1.2,<2
+llama-cpp-python==0.3.16
+huggingface-hub>=0.27,<2
 pytest>=8,<10

@@ -3,3 +3,9 @@ __pycache__/
 .pytest_cache/
 *.db
 .env
+
+*.gguf
+*.safetensors
+*.bin
+.cache/
+.streamlit/secrets.toml

@@ -1,4 +1,4 @@
-import os
+import logging
 import streamlit as st
 from database import ClinicDB
 from dialogue import DialogueManager
@@ -7,7 +7,7 @@ from nlu import LocalNLU
 st.set_page_config(page_title='ClinicCare AI',page_icon='🏥')
 @st.cache_resource
 def load_model():
-    return LocalNLU(quantize=os.getenv('CLINIC_NF4')=='1')
+    return LocalNLU()
 
 st.title('ClinicCare AI')
 st.caption('Group 143 · Academic demonstration · Synthetic data only')
@@ -34,6 +34,6 @@ if message := st.chat_input('Tell me your appointment preferences'):
         except Exception as exc:
             st.session_state.state.pop('offer',None)
             response='Unable to process the request. Please try again. No booking confirmation was issued.'
-            st.error(type(exc).__name__)
+            logging.exception('ClinicCare request failed')
     st.session_state.messages.append({'role':'assistant','content':response})
     st.rerun()
