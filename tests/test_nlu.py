@@ -24,3 +24,29 @@ def test_full_dialogue(tmp_path):
     assert 'Available' in manager.respond(state,normalize({'intent':'book'},'Make it Friday instead'),'Make it Friday instead')
     assert state['offer']['time']=='10:30'
     assert 'confirmed' in manager.respond(state,quick_extract('Confirm'),'Confirm')
+
+import pytest
+@pytest.mark.parametrize('phrase',['I confirm the appointment.','Yes, confirm my appointment.','Yes, please book it.','Please proceed with the booking.','Go ahead and book it.'])
+def test_natural_confirmation(phrase,tmp_path):
+    from database import ClinicDB
+    from dialogue import DialogueManager
+    db=ClinicDB(str(tmp_path/'test.db')); m=DialogueManager(db); s={}
+    day=today()+timedelta(days=1)
+    while day.weekday()==6: day+=timedelta(days=1)
+    assert 'Available' in m.respond(s,{'intent':'book','doctor':'Arun','date':day.isoformat(),'time':'10:30'},'book')
+    assert 'confirmed' in m.respond(s,quick_extract(phrase),phrase)
+    ident=s['appointment_id']
+    for q in ['What is my appointment ID?','When is my appointment?','Which doctor did I book?']:
+        assert ident in m.respond(s,quick_extract(q),q)
+    assert 'review' in m.respond(s,quick_extract(phrase),phrase)
+
+@pytest.mark.parametrize('phrase',['Do not confirm','Can I confirm later?','Confirm?','Confirm but change the date'])
+def test_unsafe_confirmation(phrase):
+    from nlu import is_confirmation
+    assert not is_confirmation(phrase)
+
+def test_lookup_without_booking(tmp_path):
+    from database import ClinicDB
+    from dialogue import DialogueManager
+    q='What is my appointment ID?'
+    assert 'No confirmed' in DialogueManager(ClinicDB(str(tmp_path/'test.db'))).respond({},quick_extract(q),q)

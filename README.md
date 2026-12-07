@@ -20,3 +20,5 @@ Run the backend tests locally. Model inference and Streamlit cloud deployment ha
 
 ## Submission
 Adapt and understand the code, disclose AI assistance, assign actual modules and commits to four members, record lab screenshots and a 12–20 minute video. Tag the validated repository `assignment-1`.
+
+V3.1: Natural confirmation phrases and session-local confirmed appointment lookup.

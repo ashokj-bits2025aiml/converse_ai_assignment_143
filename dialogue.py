@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 import sqlite3
 from database import DOCTORS
-from nlu import today
+from nlu import today, is_confirmation
 
 class DialogueManager:
     def __init__(self, db):
@@ -12,6 +12,11 @@ class DialogueManager:
         intent = data.get('intent')
         if intent == 'greet':
             return 'Hello! Welcome to ClinicCare AI. How can I help you book an appointment?' 
+        if intent == 'lookup':
+            booking = state.get('last_booking')
+            if not booking:
+                return 'No confirmed appointment in this conversation yet.'
+            return 'Your confirmed appointment (mock): {} | {} ({}) | {} | {}.'.format(booking['id'], booking['doctor'], DOCTORS[booking['doctor']], booking['day'], booking['time'])
         fields = {k:v.strip() for k,v in data.items() if k in ('specialty','doctor','date','time') and isinstance(v,str) and v.strip()}
         if intent == 'decline':
             state.pop('offer',None)
@@ -20,7 +25,7 @@ class DialogueManager:
             return 'Available specialties: '+', '.join(sorted(set(DOCTORS.values())))+'. Doctors: '+', '.join(DOCTORS)
         if intent == 'confirm' and not fields:
             offer = state.get('offer')
-            if not offer or message.strip().lower().rstrip('.!') not in ('yes','confirm','yes please','yes, please','book it','confirm booking','yes confirm','yes, confirm'):
+            if not offer or not is_confirmation(message):
                 return 'Please review an offered slot and type confirm to book it.'
             try:
                 ident = self.db.book(**offer)
@@ -29,6 +34,7 @@ class DialogueManager:
                 return 'Booking failed. No confirmation was issued. Please request another slot.'
             state.clear()
             state['appointment_id'] = ident
+            state['last_booking'] = dict(offer, id=ident)
             return 'Appointment confirmed (mock): {} | {} | {} | {}.'.format(ident,offer['doctor'],offer['day'],offer['time'])
         if intent != 'book' and not fields:
             return 'I can help with clinic appointments and doctor availability, not medical advice.'
