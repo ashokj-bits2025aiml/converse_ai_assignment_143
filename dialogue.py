@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 import sqlite3
 from database import DOCTORS
+from nlu import today
 
 class DialogueManager:
     def __init__(self, db):
@@ -9,6 +10,8 @@ class DialogueManager:
     def respond(self, state, data, message):
         # Only the dialogue manager can authorize a write.
         intent = data.get('intent')
+        if intent == 'greet':
+            return 'Hello! Welcome to ClinicCare AI. How can I help you book an appointment?' 
         fields = {k:v.strip() for k,v in data.items() if k in ('specialty','doctor','date','time') and isinstance(v,str) and v.strip()}
         if intent == 'decline':
             state.pop('offer',None)
@@ -54,7 +57,7 @@ class DialogueManager:
             state.pop('date',None)
             try:
                 day = date.fromisoformat(fields['date'])
-                if not date.today()<=day<=date.today()+timedelta(days=30):
+                if not today()<=day<=today()+timedelta(days=30):
                     raise ValueError()
                 state['date']=day.isoformat()
             except ValueError:

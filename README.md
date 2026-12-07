@@ -1,12 +1,8 @@
 # ClinicCare AI — Group 143
 Phase I prototype. Synthetic data only; no real bookings or medical advice.
 
-## Setup
-Use Python 3.10–3.12 if available, or an existing compatible lab environment.
-`python -m venv .venv` then `source .venv/bin/activate`.
-`python -m pip install -r requirements.txt`
-`python -m streamlit run app.py`
-First message downloads Qwen/Qwen2.5-0.5B-Instruct-GGUF, file qwen2.5-0.5b-instruct-q4_k_m.gguf. CPU inference uses llama.cpp, Q4_K_M, memory mapping, context 1024, batch 64, at most two threads, greedy generation and maximum 160 output tokens. No CUDA or API key required. The requirements use the llama-cpp-python CPU wheel index; if no compatible wheel exists, installation may require a C++ compiler. Cloud memory and actual inference are not yet verified. Use Python 3.11 or 3.12. Reboot the Streamlit app after updating dependencies if necessary.
+## Setup (V3.0)
+Deploy on Streamlit Community Cloud with Python 3.11. requirements.txt uses the Linux x86_64 manylinux wheel from V2.2; for macOS install a platform-compatible llama-cpp-python separately. Default model is Qwen/Qwen2.5-1.5B-Instruct-GGUF, qwen2.5-1.5b-instruct-q4_k_m.gguf. CPU, context 1024, batch 64, mmap. Greetings, bare booking requests and explicit confirmations bypass model loading. Other messages use the LLM and slot normalization. Model download and actual inference have not been tested in this build. If cloud memory is insufficient, set CLINIC_MODEL_REPO and CLINIC_MODEL_FILE environment variables to the previous 0.5B repository and filename. No API key needed.
 
 ## Modules
 - database.py: synthetic doctors, schedule lookup, SQLite write with unique slot constraint.

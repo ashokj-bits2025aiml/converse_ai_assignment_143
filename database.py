@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import date, timedelta
 from uuid import uuid4
+from nlu import today
 
 DOCTORS = {'Dr. Arun':'Cardiology','Dr. Meera':'Cardiology','Dr. Ravi':'Dermatology','Dr. Priya':'General Medicine','Dr. Kumar':'Orthopedics'}
 
@@ -14,7 +15,7 @@ class ClinicDB:
         if doctor not in DOCTORS:
             return []
         d = date.fromisoformat(day)
-        if not date.today() <= d <= date.today()+timedelta(days=30) or d.weekday()==6:
+        if not today() <= d <= today()+timedelta(days=30) or d.weekday()==6:
             return []
         times = ['09:00','10:30','14:00','16:00'] if d.weekday()!=4 else ['10:30','14:00']
         with sqlite3.connect(self.path) as con:

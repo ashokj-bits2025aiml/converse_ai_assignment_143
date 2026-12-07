@@ -2,7 +2,7 @@ import logging
 import streamlit as st
 from database import ClinicDB
 from dialogue import DialogueManager
-from nlu import LocalNLU
+from nlu import LocalNLU, quick_extract
 
 st.set_page_config(page_title='ClinicCare AI',page_icon='🏥')
 @st.cache_resource
@@ -29,7 +29,9 @@ if message := st.chat_input('Tell me your appointment preferences'):
         st.write(message)
     with st.spinner('Processing your request...'):
         try:
-            data=load_model().extract(message,st.session_state.state)
+            data=quick_extract(message)
+            if data is None:
+                data=load_model().extract(message,st.session_state.state)
             response=DialogueManager(ClinicDB()).respond(st.session_state.state,data,message)
         except Exception as exc:
             st.session_state.state.pop('offer',None)
