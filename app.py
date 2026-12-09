@@ -4,6 +4,7 @@ import streamlit as st
 from database import ClinicDB, DOCTORS
 from assistant import ClinicAssistant
 from nlu import LocalNLU
+from booking_view import booking_view
 
 st.set_page_config(page_title='ClinicCare AI | Patient assistant',page_icon='🏥',layout='wide')
 st.markdown('''<style>
@@ -24,11 +25,18 @@ with st.sidebar:
     if st.button('＋ New conversation',use_container_width=True):
         st.session_state.clear(); st.rerun()
     st.subheader('Booking progress')
-    fields=['specialty','doctor','date','time']
-    st.progress(sum(bool(state.get(k)) for k in fields)/4)
-    for k in fields: st.markdown(f'**{k.title()}**: {state.get(k,"Not selected")}')
-    if state.get('offer'): st.info('Slot offered — awaiting confirmation')
-    if state.get('last_booking'): st.success('Last booking: '+state['last_booking']['id'])
+    values, progress, confirmed = booking_view(state)
+    st.progress(progress, text=f'{progress:.0%} details collected')
+    for k, value in values.items():
+        st.markdown(f'**{k.title()}**: {value or "Not selected"}')
+    if confirmed:
+        st.success('Appointment confirmed: '+state['last_booking']['id'])
+    elif state.get('offer'):
+        st.info('Slot offered — awaiting confirmation')
+    elif progress == 1:
+        st.warning('Details collected — slot not yet confirmed')
+    if state.get('last_booking') and not confirmed:
+        st.caption('Previous booking: '+state['last_booking']['id'])
     with st.expander('Doctor directory'):
         for d,sp in DOCTORS.items(): st.write(f'{d} · {sp}')
     st.caption('Synthetic hospital and schedules. No real appointments or payments.')

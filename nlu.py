@@ -2,7 +2,7 @@ import json
 import os
 import re
 import threading
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 MODEL_REPO = 'Qwen/Qwen2.5-1.5B-Instruct-GGUF'
@@ -26,6 +26,32 @@ def quick_extract(message):
     if s in DECLINE: return {'intent':'decline'}
     if s in ('hi','hello','hey','good morning','good afternoon','good evening'): return {'intent':'greet'}
     if re.fullmatch(r'(?:i (?:want|would like|need) to )?book (?:an? )?appointment(?: please)?',s): return {'intent':'book'}
+    return None
+
+MONTHS = {name: i for i, name in enumerate(('january','february','march','april','may','june','july','august','september','october','november','december'), 1)}
+MONTHS.update({name[:3]: i for name, i in list(MONTHS.items())})
+MONTHS['sept'] = 9
+
+def explicit_date(message):
+    """Return ISO date, invalid-date sentinel, or None if no explicit date."""
+    s = message.lower()
+    iso = re.search(r'\b(\d{4})-(\d{1,2})-(\d{1,2})\b', s)
+    numeric = re.search(r'\b(\d{1,2})[-/](\d{1,2})[-/](\d{4})\b', s)
+    months = '|'.join(sorted(MONTHS, key=len, reverse=True))
+    named = re.search(r'\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?('+months+r')(?:\s*,?\s+(\d{4}))?\b', s)
+    reverse = re.search(r'\b('+months+r')\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s+(\d{4}))?\b', s)
+    try:
+        if iso: return date(*map(int, iso.groups())).isoformat()
+        if numeric:
+            d,m,y = map(int,numeric.groups()); return date(y,m,d).isoformat()
+        if named or reverse:
+            d,m,y = named.groups() if named else (reverse[2],reverse[1],reverse[3])
+            d,m = int(d),MONTHS[m]
+            now = today()
+            year = int(y) if y else now.year + ((m,d) < (now.month,now.day))
+            return date(year,m,d).isoformat()
+    except ValueError:
+        return 'invalid-date'
     return None
 
 def normalize(result, message):
@@ -57,6 +83,8 @@ def normalize(result, message):
             if re.search(r'\b'+day+r'\b',s):
                 delta=(i-today().weekday())%7 or 7
                 out['date']=(today()+timedelta(days=delta)).isoformat(); break
+    explicit = explicit_date(message)
+    if explicit is not None: out['date'] = explicit
     # Prevent a date-only correction from changing the time.
     clock=re.search(r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})\b',s)
     if clock:

@@ -29,3 +29,8 @@ class ClinicDB:
         with sqlite3.connect(self.path) as con:
             con.execute('INSERT INTO appointments VALUES (?,?,?,?)',(ident,doctor,day,time))
         return ident
+
+    def get_booking(self, ident):
+        with sqlite3.connect(self.path) as con:
+            row = con.execute('SELECT id, doctor, day, time FROM appointments WHERE id=?', (ident,)).fetchone()
+        return dict(zip(('id','doctor','day','time'), row)) if row else None

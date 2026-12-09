@@ -3,6 +3,10 @@ import sqlite3
 from database import DOCTORS
 from nlu import today, is_confirmation
 
+def date_prompt():
+    example = (today()+timedelta(days=1)).strftime('%d-%m-%Y')
+    return f'Please enter a date in DD-MM-YYYY format (e.g., {example}), or say tomorrow or 21 December. Choose a date within the next 30 days.'
+
 class DialogueManager:
     def __init__(self, db):
         self.db = db
@@ -32,7 +36,11 @@ class DialogueManager:
             except (ValueError,sqlite3.Error):
                 state.pop('offer',None)
                 return 'Booking failed. No confirmation was issued. Please request another slot.'
+            history = list(state.get("booking_ids", []))
+            if state.get("last_booking") and state["last_booking"]["id"] not in history:
+                history.append(state["last_booking"]["id"])
             state.clear()
+            state["booking_ids"] = history + [ident]
             state['appointment_id'] = ident
             state['last_booking'] = dict(offer, id=ident)
             return 'Appointment confirmed (mock): {} | {} | {} | {}.'.format(ident,offer['doctor'],offer['day'],offer['time'])
@@ -67,7 +75,7 @@ class DialogueManager:
                     raise ValueError()
                 state['date']=day.isoformat()
             except ValueError:
-                return 'Please choose a valid date within the next 30 days.'
+                return 'Please choose a valid date within the next 30 days. '+date_prompt()
         if 'time' in fields:
             state.pop('time',None)
             t=fields['time'].lower()
@@ -80,7 +88,7 @@ class DialogueManager:
         if not state.get('doctor'):
             return 'Which doctor do you prefer? '+', '.join(d for d,s in DOCTORS.items() if s==state['specialty'])+'.'
         if not state.get('date'):
-            return 'Which date would you prefer?'
+            return 'Which date would you prefer for your appointment? '+date_prompt()
         if not state.get('time'):
             return 'What time would you prefer?'
         try:
@@ -90,6 +98,6 @@ class DialogueManager:
         t=state['time']
         matches=[s for s in slots if s==t or (t=='morning' and s<'12:00') or (t=='afternoon' and '12:00'<=s<'17:00') or (t=='evening' and s>='17:00')]
         if not matches:
-            return 'Requested slot unavailable. '+('Available times: '+', '.join(slots)+'. Choose a time.' if slots else 'Please choose another date.')
+            return 'Requested slot unavailable. '+('Available times: '+', '.join(slots)+'. Choose a time.' if slots else 'Please choose another date. '+date_prompt())
         state['offer']={'doctor':state['doctor'],'day':state['date'],'time':matches[0]}
         return 'Available: {} ({}) on {} at {}. Type confirm to book, or change your preferences.'.format(state['doctor'],state['specialty'],state['date'],matches[0])
