@@ -1,41 +1,54 @@
 import logging
+import os
 import streamlit as st
-from database import ClinicDB
-from dialogue import DialogueManager
-from nlu import LocalNLU, quick_extract
+from database import ClinicDB, DOCTORS
+from assistant import ClinicAssistant
+from nlu import LocalNLU
 
-st.set_page_config(page_title='ClinicCare AI',page_icon='🏥')
+st.set_page_config(page_title='ClinicCare AI | Patient assistant',page_icon='🏥',layout='wide')
+st.markdown('''<style>
+.block-container {max-width: 1150px; padding-top: 2rem;}
+[data-testid="stChatMessage"] {border: 1px solid #8293a32b; border-radius: 16px; padding: 12px; margin-bottom: 8px;}
+.hero {background:linear-gradient(115deg,#123c55,#087f82);color:white;padding:25px;border-radius:18px;margin-bottom:16px;}
+.hero h1 {color:white;margin:0;font-size:2rem;} .hero p {margin:8px 0 0;color:#e0f5f5;}
+</style>''',unsafe_allow_html=True)
 @st.cache_resource
-def load_model():
-    return LocalNLU()
-
-st.title('ClinicCare AI')
-st.caption('Group 143 · Academic demonstration · Synthetic data only')
+def load_model(): return LocalNLU()
 if 'state' not in st.session_state:
     st.session_state.state={}
-    st.session_state.messages=[{'role':'assistant','content':'Hello! Which clinic appointment would you like to book?'}]
+    st.session_state.messages=[{'role':'assistant','content':'Hello! Welcome to ClinicCare AI. I can help you find a doctor, check appointment availability, or answer questions about our demo hospital. How can I help you today?'}]
+state=st.session_state.state
 with st.sidebar:
-    st.header('Appointment details')
-    if st.button('New conversation'):
+    st.title('🏥 ClinicCare AI')
+    st.caption('Group 143 · Phase I · V4.0')
+    if st.button('＋ New conversation',use_container_width=True):
         st.session_state.clear(); st.rerun()
-    st.json(st.session_state.state)
-    st.caption('No real medical appointments are made.')
+    st.subheader('Booking progress')
+    fields=['specialty','doctor','date','time']
+    st.progress(sum(bool(state.get(k)) for k in fields)/4)
+    for k in fields: st.markdown(f'**{k.title()}**: {state.get(k,"Not selected")}')
+    if state.get('offer'): st.info('Slot offered — awaiting confirmation')
+    if state.get('last_booking'): st.success('Last booking: '+state['last_booking']['id'])
+    with st.expander('Doctor directory'):
+        for d,sp in DOCTORS.items(): st.write(f'{d} · {sp}')
+    st.caption('Synthetic hospital and schedules. No real appointments or payments.')
+st.markdown('<div class="hero"><h1>ClinicCare AI</h1><p>Your conversational clinic appointment assistant</p></div>',unsafe_allow_html=True)
+st.caption('Appointment booking  •  Hospital information  •  Doctor directory')
+cols=st.columns(3)
+selected=None
+for col,label,q in zip(cols,['Book appointment','Hospital location','Doctor directory'],['I want to book an appointment','Where is the hospital?','Show me available doctors']):
+    if col.button(label,use_container_width=True): selected=q
 for item in st.session_state.messages:
-    with st.chat_message(item['role']):
-        st.write(item['content'])
-if message := st.chat_input('Tell me your appointment preferences'):
+    with st.chat_message(item['role'],avatar='🏥' if item['role']=='assistant' else None): st.write(item['content'])
+message=st.chat_input('Ask about appointments, doctors or hospital facilities…',max_chars=800) or selected
+if message:
     st.session_state.messages.append({'role':'user','content':message})
-    with st.chat_message('user'):
-        st.write(message)
-    with st.spinner('Processing your request...'):
+    with st.chat_message('user'): st.write(message)
+    with st.spinner('Checking your request…'):
         try:
-            data=quick_extract(message)
-            if data is None:
-                data=load_model().extract(message,st.session_state.state)
-            response=DialogueManager(ClinicDB()).respond(st.session_state.state,data,message)
-        except Exception as exc:
-            st.session_state.state.pop('offer',None)
-            response='Unable to process the request. Please try again. No booking confirmation was issued.'
+            assistant=ClinicAssistant(ClinicDB(),load_model if os.getenv('CLINIC_USE_LLM','0')=='1' else None)
+            response=assistant.reply(state,message)
+        except Exception:
             logging.exception('ClinicCare request failed')
-    st.session_state.messages.append({'role':'assistant','content':response})
-    st.rerun()
+            response='The clinic service is temporarily unavailable. Please try again. Check your booking details before retrying a confirmation.'
+    st.session_state.messages.append({'role':'assistant','content':response}); st.rerun()

@@ -37,7 +37,7 @@ class DialogueManager:
             state['last_booking'] = dict(offer, id=ident)
             return 'Appointment confirmed (mock): {} | {} | {} | {}.'.format(ident,offer['doctor'],offer['day'],offer['time'])
         if intent != 'book' and not fields:
-            return 'I can help with clinic appointments and doctor availability, not medical advice.'
+            return 'I can help with clinic appointments, hospital information and doctor availability, not medical advice or unrelated services. What would you like to know about the clinic?'
         state.pop('appointment_id',None)
         state.pop('offer',None)
         if 'specialty' in fields:

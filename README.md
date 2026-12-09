@@ -22,3 +22,14 @@ Run the backend tests locally. Model inference and Streamlit cloud deployment ha
 Adapt and understand the code, disclose AI assistance, assign actual modules and commits to four members, record lab screenshots and a 12–20 minute video. Tag the validated repository `assignment-1`.
 
 V3.1: Natural confirmation phrases and session-local confirmed appointment lookup.
+
+## V4.0 update (use these installation commands instead of earlier instructions)
+
+```bash
+python -m pip install -r requirements.txt
+streamlit run app.py
+python -m pytest -q
+```
+For the original optional Qwen GGUF extraction fallback, install `requirements-llm.txt` (llama-cpp-python may require a compiler). Set `CLINIC_USE_LLM=0` to disable model loading. Known questions and booking fields are handled deterministically; unsupported questions receive a scope response. The model is not used to invent hospital facts or authorize writes. The fictional hospital profile is in `clinic_info.py`; edit it only with authorized facts. SQLite stores mock appointments locally; Streamlit Cloud storage is not guaranteed durable across restarts. No live hospital or transport integration exists.
+
+For Streamlit Community Cloud, push these files into the existing repository and deploy `app.py`. The default requirements install the deterministic mode; to enable the model, add a compatible llama-cpp-python dependency to requirements.txt. No API key is required. Cloud deployment and model download must be verified separately.
