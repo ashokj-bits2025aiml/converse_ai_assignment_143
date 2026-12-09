@@ -5,7 +5,7 @@ from nlu import today, is_confirmation
 
 def date_prompt():
     example = (today()+timedelta(days=1)).strftime('%d-%m-%Y')
-    return f'Please enter a date in DD-MM-YYYY format (e.g., {example}), or say tomorrow or 21 December. Choose a date within the next 30 days.'
+    return f'Please enter a date in DD-MM-YYYY format (e.g., {example}), or say tomorrow or 21 December. Choose today through 30 days ahead; Sundays are closed.'
 
 class DialogueManager:
     def __init__(self, db):
@@ -18,6 +18,7 @@ class DialogueManager:
             return 'Hello! Welcome to ClinicCare AI. How can I help you book an appointment?' 
         if intent == 'lookup':
             booking = state.get('last_booking')
+            if booking: booking = self.db.get_booking(booking['id'])
             if not booking:
                 return 'No confirmed appointment in this conversation yet.'
             return 'Your confirmed appointment (mock): {} | {} ({}) | {} | {}.'.format(booking['id'], booking['doctor'], DOCTORS[booking['doctor']], booking['day'], booking['time'])
@@ -47,6 +48,7 @@ class DialogueManager:
         if intent != 'book' and not fields:
             return 'I can help with clinic appointments, hospital information and doctor availability, not medical advice or unrelated services. What would you like to know about the clinic?'
         state.pop('appointment_id',None)
+        state['booking_active']=True
         state.pop('offer',None)
         if 'specialty' in fields:
             matches = [s for s in set(DOCTORS.values()) if s.lower()==fields['specialty'].lower()]
@@ -90,7 +92,8 @@ class DialogueManager:
         if not state.get('date'):
             return 'Which date would you prefer for your appointment? '+date_prompt()
         if not state.get('time'):
-            return 'What time would you prefer?'
+            slots = self.db.slots(state['doctor'],state['date'])
+            return ('What time would you prefer? Available times: '+', '.join(slots)+'. Use HH:MM or AM/PM.' if slots else 'No slots available. Please change the date. '+date_prompt())
         try:
             slots=self.db.slots(state['doctor'],state['date'])
         except sqlite3.Error:
@@ -100,4 +103,4 @@ class DialogueManager:
         if not matches:
             return 'Requested slot unavailable. '+('Available times: '+', '.join(slots)+'. Choose a time.' if slots else 'Please choose another date. '+date_prompt())
         state['offer']={'doctor':state['doctor'],'day':state['date'],'time':matches[0]}
-        return 'Available: {} ({}) on {} at {}. Type confirm to book, or change your preferences.'.format(state['doctor'],state['specialty'],state['date'],matches[0])
+        return 'Available: {} ({}) on {} at {}. Say confirm to book, or ask to change the doctor, date or time. This slot is not reserved until confirmation.'.format(state['doctor'],state['specialty'],state['date'],matches[0])

@@ -5,6 +5,9 @@ from database import ClinicDB, DOCTORS
 from assistant import ClinicAssistant
 from nlu import LocalNLU
 from booking_view import booking_view
+from guidance import HELP, FAQ_ACTIONS, next_step
+from datetime import timedelta
+from nlu import today
 
 st.set_page_config(page_title='ClinicCare AI | Patient assistant',page_icon='🏥',layout='wide')
 st.markdown('''<style>
@@ -17,11 +20,11 @@ st.markdown('''<style>
 def load_model(): return LocalNLU()
 if 'state' not in st.session_state:
     st.session_state.state={}
-    st.session_state.messages=[{'role':'assistant','content':'Hello! Welcome to ClinicCare AI. I can help you find a doctor, check appointment availability, or answer questions about our demo hospital. How can I help you today?'}]
+    st.session_state.messages=[{'role':'assistant','content':'Hello! Welcome to ClinicCare AI. I can help you find a doctor, check appointment availability, or answer questions about our demo hospital. How can I help you today? Type your question in your own words. Type Help for booking rules and limitations.'}]
 state=st.session_state.state
 with st.sidebar:
     st.title('🏥 ClinicCare AI')
-    st.caption('Group 143 · Phase I · V4.0')
+    st.caption('Group 143 · Phase I · V4.3')
     if st.button('＋ New conversation',use_container_width=True):
         st.session_state.clear(); st.rerun()
     st.subheader('Booking progress')
@@ -42,13 +45,13 @@ with st.sidebar:
     st.caption('Synthetic hospital and schedules. No real appointments or payments.')
 st.markdown('<div class="hero"><h1>ClinicCare AI</h1><p>Your conversational clinic appointment assistant</p></div>',unsafe_allow_html=True)
 st.caption('Appointment booking  •  Hospital information  •  Doctor directory')
-cols=st.columns(3)
-selected=None
-for col,label,q in zip(cols,['Book appointment','Hospital location','Doctor directory'],['I want to book an appointment','Where is the hospital?','Show me available doctors']):
-    if col.button(label,use_container_width=True): selected=q
+with st.expander('Supported clinic questions and restrictions'):
+    st.markdown(HELP)
+    st.markdown('**Example questions**')
+    for _, q in FAQ_ACTIONS: st.write(q)
 for item in st.session_state.messages:
     with st.chat_message(item['role'],avatar='🏥' if item['role']=='assistant' else None): st.write(item['content'])
-message=st.chat_input('Ask about appointments, doctors or hospital facilities…',max_chars=800) or selected
+message=st.chat_input('Ask about appointments, doctors or hospital facilities…',max_chars=800)
 if message:
     st.session_state.messages.append({'role':'user','content':message})
     with st.chat_message('user'): st.write(message)

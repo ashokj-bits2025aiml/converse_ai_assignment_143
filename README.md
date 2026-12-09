@@ -1,3 +1,4 @@
+# V4.3 update: contextual slot changes and confirmation lookup. Confirmed rescheduling is not supported.
 # ClinicCare AI — Group 143
 Phase I prototype. Synthetic data only; no real bookings or medical advice.
 
@@ -33,3 +34,6 @@ python -m pytest -q
 For the original optional Qwen GGUF extraction fallback, install `requirements-llm.txt` (llama-cpp-python may require a compiler). Set `CLINIC_USE_LLM=0` to disable model loading. Known questions and booking fields are handled deterministically; unsupported questions receive a scope response. The model is not used to invent hospital facts or authorize writes. The fictional hospital profile is in `clinic_info.py`; edit it only with authorized facts. SQLite stores mock appointments locally; Streamlit Cloud storage is not guaranteed durable across restarts. No live hospital or transport integration exists.
 
 For Streamlit Community Cloud, push these files into the existing repository and deploy `app.py`. The default requirements install the deterministic mode; to enable the model, add a compatible llama-cpp-python dependency to requirements.txt. No API key is required. Cloud deployment and model download must be verified separately.
+
+## Guided UI
+V4.3 uses free-text chat only for booking, with contextual text guidance and a read-only supported-question panel. No booking buttons or date picker. Run `python -m pytest -q` for regression tests.
