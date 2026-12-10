@@ -16,14 +16,16 @@ def today():
     return datetime.now(ZoneInfo('Asia/Kolkata')).date()
 
 def is_confirmation(message):
-    return ' '.join(message.lower().split()).rstrip('.!') in CONFIRM
+    s = ' '.join(message.lower().split()).rstrip('.!')
+    if '?' in s or re.search(r"\b(?:not|never|later|but|if|unless|don't|cancel|change)\b",s): return False
+    return s in CONFIRM or bool(re.fullmatch(r"(?:yes[, ]+)?(?:i (?:would like|want) to |i'd like to |please )?(?:confirm|book|proceed with) (?:the |my |this )?(?:appointment|booking|slot|it)(?: please)?|(?:sounds good[, ]+)?please (?:go ahead and )?book it|(?:yes[, ]+)?please go ahead(?: with the booking)?",s))
 
 def quick_extract(message):
     s = ' '.join(message.lower().split()).rstrip('.!?')
     if is_confirmation(message): return {'intent':'confirm'}
     if re.fullmatch(r"(?:what is|what's|show me|tell me|can you tell me|can you show me) (?:my |the )?(?:appointment|booking) (?:id|number|details)", s) or s in ('when is my appointment','which doctor did i book','my appointment id','my booking id'):
         return {'intent':'lookup'}
-    if s in DECLINE: return {'intent':'decline'}
+    if s in DECLINE or re.fullmatch(r'(?:not now|no thank you|no, thank you|do not book|don.t book it yet)',s): return {'intent':'decline'}
     if s in ('hi','hello','hey','good morning','good afternoon','good evening'): return {'intent':'greet'}
     if re.fullmatch(r'(?:i (?:want|would like|need) to )?book (?:an? )?appointment(?: please)?',s): return {'intent':'book'}
     return None
@@ -89,7 +91,9 @@ def normalize(result, message):
     clock=re.search(r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})\b',s)
     if clock:
         h=int(clock.group(1) or clock.group(4)); m=int(clock.group(2) or clock.group(5) or 0)
-        if clock.group(3) and 1<=h<=12: h=h%12+(12 if clock.group(3)=='pm' else 0)
+        if clock.group(3):
+            if not 1<=h<=12: h=99
+            else: h=h%12+(12 if clock.group(3)=='pm' else 0)
         out['time']=f'{h:02}:{m:02}'
     elif re.search(r'\b(morning|afternoon|evening)\b',s): out['time']=re.search(r'\b(morning|afternoon|evening)\b',s).group(1)
     elif not re.search(r'\bat\s+\d',s): out.pop('time',None)

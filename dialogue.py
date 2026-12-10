@@ -2,6 +2,7 @@ from datetime import date, timedelta
 import sqlite3
 from database import DOCTORS
 from nlu import today, is_confirmation
+from response_engine import day_text, time_text
 
 def date_prompt():
     example = (today()+timedelta(days=1)).strftime('%d-%m-%Y')
@@ -31,10 +32,13 @@ class DialogueManager:
         if intent == 'confirm' and not fields:
             offer = state.get('offer')
             if not offer or not is_confirmation(message):
-                return 'Please review an offered slot and type confirm to book it.'
+                return 'Please review an available slot before confirming. If your requested time is unavailable, choose another time first.'
             try:
                 ident = self.db.book(**offer)
-            except (ValueError,sqlite3.Error):
+            except sqlite3.IntegrityError:
+                state.pop('offer',None)
+                return 'Booking failed: that slot is no longer available. Please choose another time.'
+            except ValueError:
                 state.pop('offer',None)
                 return 'Booking failed. No confirmation was issued. Please request another slot.'
             history = list(state.get("booking_ids", []))
@@ -44,7 +48,7 @@ class DialogueManager:
             state["booking_ids"] = history + [ident]
             state['appointment_id'] = ident
             state['last_booking'] = dict(offer, id=ident)
-            return 'Appointment confirmed (mock): {} | {} | {} | {}.'.format(ident,offer['doctor'],offer['day'],offer['time'])
+            return f"Appointment confirmed (mock)!\n\n**Reference:** {ident}\n\n**Doctor:** {offer['doctor']} ({DOCTORS[offer['doctor']]})\n\n**When:** {day_text(offer['day'])} at {time_text(offer['time'])}.\n\nPlease keep your reference for future questions."
         if intent != 'book' and not fields:
             return 'I can help with clinic appointments, hospital information and doctor availability, not medical advice or unrelated services. What would you like to know about the clinic?'
         state.pop('appointment_id',None)
@@ -94,13 +98,10 @@ class DialogueManager:
         if not state.get('time'):
             slots = self.db.slots(state['doctor'],state['date'])
             return ('What time would you prefer? Available times: '+', '.join(slots)+'. Use HH:MM or AM/PM.' if slots else 'No slots available. Please change the date. '+date_prompt())
-        try:
-            slots=self.db.slots(state['doctor'],state['date'])
-        except sqlite3.Error:
-            return 'Schedule service unavailable. Please try again.'
+        slots=self.db.slots(state['doctor'],state['date'])
         t=state['time']
         matches=[s for s in slots if s==t or (t=='morning' and s<'12:00') or (t=='afternoon' and '12:00'<=s<'17:00') or (t=='evening' and s>='17:00')]
         if not matches:
-            return 'Requested slot unavailable. '+('Available times: '+', '.join(slots)+'. Choose a time.' if slots else 'Please choose another date. '+date_prompt())
+            return f'Requested slot unavailable for {state["doctor"]} on {day_text(state["date"])}. '+('Available times: '+', '.join(slots)+'. Which time works for you?' if slots else 'Please choose another date. '+date_prompt())
         state['offer']={'doctor':state['doctor'],'day':state['date'],'time':matches[0]}
-        return 'Available: {} ({}) on {} at {}. Say confirm to book, or ask to change the doctor, date or time. This slot is not reserved until confirmation.'.format(state['doctor'],state['specialty'],state['date'],matches[0])
+        return f"Available: **{state['doctor']}** ({state['specialty']}) on **{day_text(state['date'])} at {time_text(matches[0])}**.\n\nWould you like me to confirm this appointment, or change your preferences? This slot is not reserved until confirmation."
